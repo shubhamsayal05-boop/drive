@@ -16,7 +16,8 @@ interactive multi-channel scope you can scrub.
 
 - **Auto channel mapping** — canonical signals (ax, engine/turbine speed, pedal,
   actual & target gear, torque, vehicle speed …) are resolved from the file by
-  configurable regex patterns. Works across OEMs/programs by editing one JSON.
+  configurable regex patterns, **or by uploading each vehicle's `.cdl`** Channel
+  Definition List so DriveScope assigns the signals itself.
 - **Event detection (operation modes)** — automatically finds and classifies:
   drive-away (launch), drive-away with **ESS** (engine stop-start restart),
   **acceleration constant load**, acceleration load increase, kick-down / tip-in
@@ -37,6 +38,7 @@ interactive multi-channel scope you can scrub.
 ```
 drivescope/
   channel_map.py   configurable canonical-signal resolver
+  cdl_loader.py    vehicle .cdl → active channel map (auto-assign)
   loader.py        MDF load + resample (handles text/enum channels)
   events.py        event detection & classification
   metrics.py       drivability metrics
@@ -48,6 +50,7 @@ drivescope/
   cli.py           command-line interface
   api.py           FastAPI: upload UI + /api/analyze
   config/channels.json   channel-name patterns (edit per program)
+  config/example_vehicle.cdl   sample per-vehicle signal map
   config/sdv_criteria.json   ODRIV criteria targets (from .edo)
 frontend/
   index.html  styles.css  app.js   (single renderer; used by web app + report)
@@ -64,12 +67,34 @@ pip install -r requirements.txt
 
 # CLI (standalone offline report)
 python -m drivescope.cli analyze path/to/recording.dat -o report.html
-#   options: --json out.json   --channels my_channels.json   --max-events N
+#   options: --json out.json   --channels my_channels.json
+#            --cdl vehicle.cdl   --max-events N
 ```
+
+## Per-vehicle signal assignment (`.cdl`)
+
+Each vehicle usually has its own Channel Definition List. Upload it once via
+**Signals (.cdl)** on the web UI (or `POST /api/channels`, or CLI `--cdl`), and
+DriveScope builds an active channel map that auto-assigns pedal, ax, gears,
+speeds, etc. on every analysis.
+
+Accepted formats:
+
+| Format | Example |
+|--------|---------|
+| key=value `.cdl` | `Vehicle speed = VehicleSpeedVSOSig` |
+| CSV | `signal,channel` / `quantity;channel;unit` |
+| JSON | `{"pedal":"GasPedalPosition_W"}` or full `channels.json` |
+| XML | `<Channel quantity="pedal" name="APS_1"/>` |
+
+Quantity labels may be DriveScope canonical names (`pedal`, `ax_filt`, …) or
+AVL-style phrases (`Accelerator pedal position`, `Longitudinal acceleration`).
+Names are fuzzy-matched against the recording (case, `Device\Channel` prefixes).
+See `drivescope/config/example_vehicle.cdl`. Reset with `DELETE /api/channels`.
 
 ## Adapting to a different program / OEM
 
-Channel names differ between recordings. If something shows as *unresolved*,
+Prefer uploading the vehicle `.cdl`. If something still shows as *unresolved*,
 copy `drivescope/config/channels.json`, add the file's actual channel name (or a
 regex) to the relevant signal's `patterns`, and pass `--channels my.json`
 (CLI) — or replace the default config. `ax_*` channels flagged `unit_g` are

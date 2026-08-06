@@ -15,7 +15,8 @@ hiddenimports += collect_submodules("uvicorn")
 hiddenimports += [
     "drivescope", "drivescope.api", "drivescope.engine", "drivescope.events",
     "drivescope.metrics", "drivescope.diagnostics", "drivescope.sdv_map",
-    "drivescope.criteria", "drivescope.edo_loader",
+    "drivescope.criteria", "drivescope.edo_loader", "drivescope.cdl_loader",
+    "drivescope.avl_map", "drivescope.vehicle", "drivescope.markers",
     "drivescope.channel_map", "drivescope.loader", "drivescope.report", "drivescope.cli",
 ]
 

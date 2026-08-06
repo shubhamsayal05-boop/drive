@@ -10,7 +10,8 @@
 <div id="upload" class="up-wrap">
   <div class="up-logo">Drive<span>Scope</span></div>
   <div class="up-sub">Upload an INCA <b>.dat</b> / MDF recording. DriveScope auto-detects tip-in downshifts and
-    power-on upshifts, scores the drivability issues, and suggests calibration actions.</div>
+    power-on upshifts, scores the drivability issues, and suggests calibration actions.
+    Load a per-vehicle <b>.cdl</b> so signals are assigned automatically.</div>
   <div id="drop" class="up-drop">
     <div class="ic">⬆</div>
     <div class="t">Drop a .dat / .mf4 file here, or click to browse</div>
@@ -19,8 +20,11 @@
   <input id="file" type="file" accept=".dat,.mf4,.mdf,.mf3" style="display:none">
   <div class="up-bar" id="bar"><i></i></div>
   <div id="status" class="up-status"></div>
+  <div id="chanStatus" class="up-status" style="margin-top:6px;opacity:.85"></div>
   <button id="vehBtn" class="veh-open">⚙ Vehicle setup</button>
+  <button id="cdlBtn" class="veh-open" style="margin-left:8px">📡 Signals (.cdl)</button>
   <button id="critBtn" class="veh-open" style="margin-left:8px">📋 Criteria (.edo)</button>
+  <input id="cdlFile" type="file" accept=".cdl,.json,.csv,.txt,.xml" style="display:none">
   <input id="critFile" type="file" accept=".edo,.json" style="display:none">
 </div>
 <div id="vehModal" class="veh-modal" style="display:none">
@@ -147,6 +151,43 @@ document.getElementById('vehReset').onclick=async()=>{
   vehCfg=await r.json(); vehRender(); vehMsg.textContent="Reset to defaults"; setTimeout(()=>vehMsg.textContent="",2000);
 };
 vehModal.addEventListener('click',e=>{ if(e.target===vehModal) vehModal.style.display="none"; });
+
+// ---------- Vehicle Channel Definition List (.cdl) ----------
+const cdlBtn=document.getElementById('cdlBtn'), cdlFile=document.getElementById('cdlFile'),
+      chanStatus=document.getElementById('chanStatus');
+async function refreshChanStatus(){
+  try{
+    const j=await (await fetch('/api/channels')).json();
+    if(j.bundled){
+      chanStatus.textContent="Signals: bundled regex map (upload a vehicle .cdl to auto-assign)";
+    }else{
+      const n=j.n_assigned!=null?j.n_assigned:Object.keys(j.assignments||{}).length;
+      chanStatus.textContent="Signals: "+n+" assigned from "+(j.filename||"CDL")+" — used on next analysis";
+    }
+  }catch(_){ chanStatus.textContent=""; }
+}
+cdlBtn.onclick=()=>cdlFile.click();
+cdlFile.onchange=async()=>{
+  if(!cdlFile.files.length) return;
+  const f=cdlFile.files[0];
+  status.textContent="Loading channel definition "+f.name+" …";
+  status.classList.remove('up-err');
+  const fd=new FormData(); fd.append('file', f);
+  try{
+    const r=await fetch('/api/channels',{method:'POST',body:fd});
+    const j=await r.json();
+    if(!r.ok) throw new Error(j.detail||('HTTP '+r.status));
+    const names=Object.keys(j.assignments||{});
+    status.textContent="CDL loaded: "+j.n_assigned+" signal(s) auto-assigned"
+      +(names.length?(" — "+names.slice(0,8).join(", ")+(names.length>8?"…":"")):"");
+    refreshChanStatus();
+  }catch(err){
+    status.classList.add('up-err');
+    status.textContent="CDL error: "+err.message;
+  }
+  cdlFile.value='';
+};
+refreshChanStatus();
 
 // ---------- Operation Modes Criteria (.edo) ----------
 const critBtn=document.getElementById('critBtn'), critFile=document.getElementById('critFile');

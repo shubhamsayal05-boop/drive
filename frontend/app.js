@@ -76,10 +76,23 @@
 
     // channel resolution summary
     const nun = (result.channels_unresolved || []).length;
-    const chip = elH("div", "ds-chan",
-      `<b>Channels:</b> ${Object.keys(result.channels_resolved).length} resolved` +
-      (nun ? ` · <span style="color:#e3b341">${nun} unresolved: ${result.channels_unresolved.join(", ")}</span>` : ` · <span style="color:#3fce6a">all mapped</span>`));
-    root.appendChild(chip);
+    const cmap = result.channel_map || {};
+    const cdlName = cmap.bundled ? "bundled patterns" : (cmap.filename || "CDL");
+    const nCdl = cmap.n_assigned != null ? cmap.n_assigned : Object.keys(cmap.assignments || {}).length;
+    let chanHtml =
+      `<b>Channels:</b> ${Object.keys(result.channels_resolved || {}).length} resolved` +
+      (nun ? ` · <span style="color:#e3b341">${nun} unresolved: ${result.channels_unresolved.join(", ")}</span>` : ` · <span style="color:#3fce6a">all mapped</span>`) +
+      ` · map: <span style="color:#9ecbff">${cdlName}${cmap.bundled ? "" : " (" + nCdl + " from .cdl)"}</span>`;
+    // show a few CDL→recording bindings for confidence
+    const ms = cmap.match_source || {};
+    const cdlHits = Object.entries(result.channels_resolved || {})
+      .filter(([k]) => ms[k] === "cdl")
+      .slice(0, 6)
+      .map(([k, v]) => `${k}→${v}`);
+    if (cdlHits.length) {
+      chanHtml += `<br><span class="ds-diaghint">CDL auto-assign: ${cdlHits.join(", ")}${Object.keys(ms).filter(k => ms[k] === "cdl").length > 6 ? "…" : ""}</span>`;
+    }
+    root.appendChild(elH("div", "ds-chan", chanHtml));
 
     if (result.criteria) {
       const src = (result.criteria.source || "").split("/").pop();
@@ -107,7 +120,7 @@
           `gear changes: <b>${d.gear_changes ?? "—"}</b>` +
           (d.gears_seen ? ` · gears seen: <b>${d.gears_seen.join(",")}</b>` : "") +
           `<br><span class="ds-diaghint">If the speed never drops near 0, the vehicle-speed channel may be mismatched; ` +
-          `if pedal max is 0, the pedal channel is wrong. Use a custom channel map, or send this file to tune detection.</span></div>`;
+          `if pedal max is 0, the pedal channel is wrong. Upload this vehicle's <b>.cdl</b> (Signals button) so DriveScope auto-assigns the correct channels.</span></div>`;
       }
       wrap.innerHTML = html;
       root.appendChild(wrap);

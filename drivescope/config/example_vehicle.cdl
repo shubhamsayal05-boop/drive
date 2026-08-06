@@ -1,0 +1,22 @@
+# DriveScope / AVL-DRIVE style Channel Definition List (example)
+# Upload via UI "Signals (.cdl)" or:  python -m drivescope.cli analyze rec.dat --cdl this.cdl
+#
+# Formats accepted: key=value (this file), CSV, JSON, XML.
+# Left side = quantity / DriveScope canonical name; right side = MDF channel name.
+
+Longitudinal acceleration (filtered) = Accel_Filt_X
+Longitudinal acceleration (raw)      = Accel_Raw_X
+Vertical acceleration                = Accel_Raw_Z
+Engine speed                         = EngineSpeed_W
+Turbine speed                        = TurbineSpeed
+Vehicle speed                        = VehicleSpeedVSOSig
+Accelerator pedal                    = GasPedalPosition_W
+Actual gear                          = GearEngaged
+Target gear                          = TargetGear
+Engine torque                        = ActMod_trqCrS
+Shift in progress                    = ShiftInProgress
+Torque converter clutch              = TorqueConverterSts
+Brake                                = BrakePedal
+Vehicle standstill                   = VehicleStandStillSts
+Stop-start status                    = STOP_START_STAT
+Selector lever                       = SelectorLever

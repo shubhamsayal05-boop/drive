@@ -8,6 +8,7 @@ from . import diagnostics as diag
 from . import sdv_map
 from . import avl_map
 from . import edo_loader
+from . import cdl_loader
 from . import markers as mk_mod
 
 LANE_SIGNALS = ["ax_filt", "ax_raw", "pedal", "gear_act", "gear_tgt",
@@ -62,6 +63,9 @@ def analyze(path, channel_config=None, max_events=24, vehicle_cfg=None):
     debug = ev_mod.summarize(rec) if not results else None
 
     crit_meta = {"source": edo_loader.active_source(), "warning": edo_loader.load_warning()}
+    chan_meta = cdl_loader.status()
+    chan_meta["match_source"] = dict(cmap.match_source)
+    chan_meta["config_path"] = str(cmap.config_path)
 
     return {
         "file": str(path), "duration": [round(t0, 2), round(t1, 2)],
@@ -71,4 +75,5 @@ def analyze(path, channel_config=None, max_events=24, vehicle_cfg=None):
         "debug": debug,
         "vehicle_config": vcfg,
         "criteria": crit_meta,
+        "channel_map": chan_meta,
     }

@@ -31,10 +31,32 @@ def _grid_all(rec, dt=0.02):
     grid = np.arange(t0, t1, dt)
     sig = {"t": grid}
     for c in ["pedal", "vehicle_speed", "engine_speed", "gear_act", "ax_filt",
-              "standstill", "stopstart", "brake"]:
+              "standstill", "stopstart", "brake", "selector"]:
         r = rec.resample(c, grid)
         if r is not None:
             sig[c] = r
+    return sig
+
+
+def _apply_signal_cal(sig, cfg):
+    """Rescale pedal/brake using vehicle signal_cal (raw → %)."""
+    sc = (cfg or {}).get("signal_cal") or {}
+    if not sc:
+        return sig
+    if "pedal" in sig:
+        lo = float(sc.get("pedal_released", 0.0))
+        hi = float(sc.get("pedal_full", 100.0))
+        if abs(hi - lo) > 1e-6 and not (lo == 0.0 and hi == 100.0):
+            sig["pedal"] = np.clip((sig["pedal"] - lo) / (hi - lo) * 100.0, 0.0, 100.0)
+    if "brake" in sig:
+        # brake_full is raw full-scale; map 0..full → 0..100, then ignore free travel
+        full = float(sc.get("brake_full", 100.0))
+        free = float(sc.get("brake_free_travel_pct", 0.0))
+        if abs(full) > 1e-6 and full != 100.0:
+            pct = np.clip(sig["brake"] / full * 100.0, 0.0, 100.0)
+            if free > 0:
+                pct = np.clip((pct - free) / max(1e-6, 100.0 - free) * 100.0, 0.0, 100.0)
+            sig["brake"] = pct
     return sig
 
 
@@ -60,7 +82,7 @@ def detect(rec, max_events=24, cfg=None):
     kd_pedal = float(TH.get("kickdown_pedal_pct", 98.0))
     tip_rate = float(TH.get("tip_rate_pct_s", 200.0))
     decel_brk = float(TH.get("decel_brake_pct", 3.0))
-    s = _grid_all(rec)
+    s = _apply_signal_cal(_grid_all(rec), cfg)
     g = s["t"]
     ped = s.get("pedal"); veh = s.get("vehicle_speed"); rpm = s.get("engine_speed")
     gear = s.get("gear_act"); ax = s.get("ax_filt")

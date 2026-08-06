@@ -16,6 +16,7 @@ hiddenimports += [
     "drivescope", "drivescope.api", "drivescope.engine", "drivescope.events",
     "drivescope.metrics", "drivescope.diagnostics", "drivescope.sdv_map",
     "drivescope.channel_map", "drivescope.loader", "drivescope.report", "drivescope.cli",
+    "drivescope.cdl_parser",
 ]
 
 # web assets + channel/SDV config (config/*.json must ship inside the exe)

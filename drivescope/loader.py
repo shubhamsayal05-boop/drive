@@ -10,11 +10,12 @@ G = 9.80665
 
 
 class Recording:
-    def __init__(self, path, channel_map):
+    def __init__(self, path, channel_map, skip_resolve=False):
         self.path = str(path)
         self.mdf = MDF(self.path)
         self.cmap = channel_map
-        self.cmap.resolve(list(self.mdf.channels_db.keys()))
+        if not skip_resolve:
+            self.cmap.resolve(list(self.mdf.channels_db.keys()))
         self._cache = {}
 
     # ---- raw channel access ----

@@ -9,14 +9,27 @@
 <body>
 <div id="upload" class="up-wrap">
   <div class="up-logo">Drive<span>Scope</span></div>
-  <div class="up-sub">Upload an INCA <b>.dat</b> / MDF recording. DriveScope auto-detects tip-in downshifts and
-    power-on upshifts, scores the drivability issues, and suggests calibration actions.</div>
+  <div class="up-sub">Upload an INCA <b>.dat</b> / MDF recording. Optionally attach a vehicle <b>.cdl</b> file
+    and DriveScope will auto-assign signals for that program.</div>
   <div id="drop" class="up-drop">
     <div class="ic">⬆</div>
     <div class="t">Drop a .dat / .mf4 file here, or click to browse</div>
     <div class="h">processed locally by your DriveScope server · nothing leaves your machine</div>
   </div>
   <input id="file" type="file" accept=".dat,.mf4,.mdf,.mf3" style="display:none">
+  <div class="cdl-row">
+    <label class="cdl-label" for="cdlFile">
+      <span class="cdl-ic">📋</span>
+      <span class="cdl-txt">Vehicle CDL <i>(optional)</i></span>
+    </label>
+    <div class="cdl-actions">
+      <button type="button" id="cdlPick" class="cdl-btn">Choose .cdl file</button>
+      <span id="cdlName" class="cdl-name">No CDL — uses default signal patterns</span>
+      <button type="button" id="cdlClear" class="cdl-clear" style="display:none" title="Remove CDL">✕</button>
+    </div>
+    <input id="cdlFile" type="file" accept=".cdl,.json,.txt,.lab,.csv" style="display:none">
+    <div id="cdlPreview" class="cdl-preview" style="display:none"></div>
+  </div>
   <div class="up-bar" id="bar"><i></i></div>
   <div id="status" class="up-status"></div>
   <button id="vehBtn" class="veh-open">⚙ Vehicle setup</button>
@@ -37,18 +50,66 @@
 <script src="/static/app.js"></script>
 <script>
 const drop=document.getElementById('drop'), file=document.getElementById('file'),
+      cdlFile=document.getElementById('cdlFile'), cdlName=document.getElementById('cdlName'),
+      cdlPreview=document.getElementById('cdlPreview'), cdlClear=document.getElementById('cdlClear'),
       status=document.getElementById('status'), bar=document.getElementById('bar'),
       uploadView=document.getElementById('upload'), appView=document.getElementById('app');
+let selectedCdl=null, pendingDat=null;
+
 drop.onclick=()=>file.click();
+document.getElementById('cdlPick').onclick=()=>cdlFile.click();
+cdlClear.onclick=()=>{ selectedCdl=null; cdlFile.value=''; cdlName.textContent='No CDL — uses default signal patterns'; cdlClear.style.display='none'; cdlPreview.style.display='none'; };
+cdlFile.onchange=()=>{ if(cdlFile.files.length) setCdl(cdlFile.files[0]); };
+
+function setCdl(f){
+  selectedCdl=f;
+  cdlName.textContent=f.name;
+  cdlClear.style.display='inline';
+  if(pendingDat) previewCdl(pendingDat, f);
+}
+
+async function previewCdl(datF, cdlF){
+  cdlPreview.style.display='block';
+  cdlPreview.innerHTML='<span class="cdl-loading">Checking signal assignments…</span>';
+  const fd=new FormData();
+  fd.append('cdl', cdlF);
+  fd.append('recording', datF);
+  try{
+    const r=await fetch('/api/channels/preview',{method:'POST',body:fd});
+    if(!r.ok) throw new Error((await r.json()).detail||'preview failed');
+    const p=await r.json();
+    const n=Object.keys(p.resolved||{}).length;
+    const u=(p.unresolved||[]).length;
+    let html=`<b>CDL preview</b>${p.vehicle?' · '+p.vehicle:''}: ${n} signals mapped`;
+    if(u) html+=` · <span style="color:#e3b341">${u} unresolved</span>`;
+    else html+=' · <span style="color:#3fce6a">all mapped</span>';
+    const rows=Object.entries(p.resolved||{}).slice(0,8).map(([k,v])=>`<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+    if(rows) html+=`<table class="cdl-table"><thead><tr><th>Signal</th><th>Channel</th></tr></thead><tbody>${rows}</tbody></table>`;
+    if(Object.keys(p.resolved||{}).length>8) html+=`<div class="cdl-more">+ ${Object.keys(p.resolved).length-8} more…</div>`;
+    cdlPreview.innerHTML=html;
+  }catch(e){
+    cdlPreview.innerHTML=`<span style="color:#e3b341">CDL preview: ${e.message}</span>`;
+  }
+}
+
 ['dragover','dragenter'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('hot');}));
 ['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('hot');}));
-drop.addEventListener('drop',ev=>{if(ev.dataTransfer.files.length)send(ev.dataTransfer.files[0]);});
-file.onchange=()=>{if(file.files.length)send(file.files[0]);};
+drop.addEventListener('drop',ev=>{
+  if(!ev.dataTransfer.files.length) return;
+  const files=[...ev.dataTransfer.files];
+  const dat=files.find(f=>/\.(dat|mf4|mdf|mf3)$/i.test(f.name));
+  const cdl=files.find(f=>/\.(cdl|json|lab|csv)$/i.test(f.name));
+  if(dat) pendingDat=dat;
+  if(cdl) setCdl(cdl);
+  if(dat) send(dat);
+});
+file.onchange=()=>{ if(file.files.length){ pendingDat=file.files[0]; send(file.files[0]); } };
 
 async function send(f){
-  status.textContent="Parsing "+f.name+" … (large MDF files can take a moment)";
+  status.textContent="Parsing "+f.name+(selectedCdl?" with "+selectedCdl.name:"")+" … (large MDF files can take a moment)";
   status.classList.remove('up-err'); bar.style.display="block";
   const fd=new FormData(); fd.append("file",f);
+  if(selectedCdl) fd.append("cdl", selectedCdl);
   try{
     const r=await fetch("/api/analyze",{method:"POST",body:fd});
     if(!r.ok){throw new Error((await r.json()).detail||("HTTP "+r.status));}
@@ -59,7 +120,7 @@ async function send(f){
     const back=document.createElement('button');
     back.textContent="← Analyze another file"; back.className="ds-tab";
     back.style.marginBottom="10px";
-    back.onclick=()=>{appView.style.display="none";uploadView.style.display="block";status.textContent="";file.value="";};
+    back.onclick=()=>{appView.style.display="none";uploadView.style.display="block";status.textContent="";file.value="";pendingDat=null;};
     appView.prepend(back);
   }catch(err){
     bar.style.display="none"; status.classList.add('up-err');

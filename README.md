@@ -37,6 +37,7 @@ interactive multi-channel scope you can scrub.
 ```
 drivescope/
   channel_map.py   configurable canonical-signal resolver
+  cdl_parser.py    vehicle .cdl file parser + auto signal assignment
   loader.py        MDF load + resample (handles text/enum channels)
   events.py        event detection & classification
   metrics.py       drivability metrics
@@ -61,15 +62,41 @@ pip install -r requirements.txt
 
 # CLI (standalone offline report)
 python -m drivescope.cli analyze path/to/recording.dat -o report.html
-#   options: --json out.json   --channels my_channels.json   --max-events N
+#   options: --json out.json   --channels my_channels.json   --cdl vehicle.cdl   --max-events N
 ```
 
 ## Adapting to a different program / OEM
 
-Channel names differ between recordings. If something shows as *unresolved*,
-copy `drivescope/config/channels.json`, add the file's actual channel name (or a
-regex) to the relevant signal's `patterns`, and pass `--channels my.json`
-(CLI) — or replace the default config. `ax_*` channels flagged `unit_g` are
+Channel names differ between recordings. Two options:
+
+### Option A — Upload a vehicle `.cdl` file (recommended)
+
+Each vehicle program can ship a **CDL (Channel Definition List)** that maps
+DriveScope's canonical signals to the INCA channel names for that vehicle.
+Upload the `.cdl` alongside your `.dat` recording in the web UI, or pass it on
+the CLI:
+
+```bash
+python -m drivescope.cli analyze recording.dat --cdl MY27.cdl -o report.html
+```
+
+Supported CDL formats (auto-detected):
+
+| Format | Example |
+|--------|---------|
+| Key=value | `ax_filt = Accel_Filt_X` |
+| Arrow | `pedal -> GasPedalPosition_W` |
+| CSV | `signal,channel,unit` header row |
+| JSON | `{"mappings": {"pedal": "GasPedalPosition_W"}}` |
+| Channel list | one INCA name per line — fuzzy auto-assigned |
+
+See `drivescope/config/examples/MY27_example.cdl` for a template.
+
+### Option B — Custom channel-map JSON
+
+If something shows as *unresolved*, copy `drivescope/config/channels.json`, add
+the file's actual channel name (or a regex) to the relevant signal's `patterns`,
+and pass `--channels my.json` (CLI). `ax_*` channels flagged `unit_g` are
 auto-converted g → m/s².
 
 ## Tuning the diagnosis

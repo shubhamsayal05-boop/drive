@@ -16,6 +16,7 @@ hiddenimports += [
     "drivescope", "drivescope.api", "drivescope.engine", "drivescope.events",
     "drivescope.metrics", "drivescope.diagnostics", "drivescope.sdv_map",
     "drivescope.channel_map", "drivescope.loader", "drivescope.report", "drivescope.cli",
+    "drivescope.cdl_parser",
 ]
 
 # web assets + channel/SDV config (config/*.json must ship inside the exe)
@@ -23,6 +24,10 @@ datas += [
     ("frontend", "frontend"),
     ("drivescope/config", "drivescope/config"),
     ("drivescope", "drivescope"),   # ship the package source so submodule import always resolves
+]
+
+hiddenimports += [
+    "drivescope.cdl_parser",
 ]
 
 a = Analysis(["launch.py"], pathex=["."], binaries=binaries, datas=datas,

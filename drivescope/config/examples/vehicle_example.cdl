@@ -1,0 +1,20 @@
+# Vehicle CDL — explicit signal assignments for DriveScope
+# Format: canonical_signal = MDF channel name
+# These names must match the channels present in your .dat / .mf4 recording.
+
+ax_filt = Accel_Filt_X
+ax_raw = Accel_Raw_X
+az_raw = Accel_Raw_Z
+engine_speed = EngineSpeed_W
+turbine_speed = TurbineSpeed
+vehicle_speed = VehicleSpeedVSOSig
+pedal = GasPedalPosition_W
+gear_act = st_GearAct
+gear_tgt = TargetGear
+eng_trq = ActMod_trqCrS
+shift_in_progress = ShiftInProgress
+tcc = TorqueConverterSts
+brake = Brake
+standstill = VehicleStandStillSts
+stopstart = STOP_START_STAT
+selector = SelectorLever

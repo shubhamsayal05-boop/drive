@@ -76,9 +76,13 @@
 
     // channel resolution summary
     const nun = (result.channels_unresolved || []).length;
-    const chip = elH("div", "ds-chan",
-      `<b>Channels:</b> ${Object.keys(result.channels_resolved).length} resolved` +
-      (nun ? ` · <span style="color:#e3b341">${nun} unresolved: ${result.channels_unresolved.join(", ")}</span>` : ` · <span style="color:#3fce6a">all mapped</span>`));
+    const ncdl = (result.channels_cdl || []).length;
+    let chanHtml = `<b>Channels:</b> ${Object.keys(result.channels_resolved).length} resolved`;
+    if (ncdl) chanHtml += ` · <span style="color:#3fce6a">${ncdl} via CDL</span>`;
+    if (result.cdl_file) chanHtml += ` <span style="color:#7d8a99">(${result.cdl_file})</span>`;
+    if (nun) chanHtml += ` · <span style="color:#e3b341">${nun} unresolved: ${result.channels_unresolved.join(", ")}</span>`;
+    else chanHtml += ` · <span style="color:#3fce6a">all mapped</span>`;
+    const chip = elH("div", "ds-chan", chanHtml);
     root.appendChild(chip);
 
     if (!result.events.length) {

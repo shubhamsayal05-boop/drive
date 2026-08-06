@@ -66,11 +66,18 @@ python -m drivescope.cli analyze path/to/recording.dat -o report.html
 
 ## Adapting to a different program / OEM
 
-Channel names differ between recordings. If something shows as *unresolved*,
-copy `drivescope/config/channels.json`, add the file's actual channel name (or a
-regex) to the relevant signal's `patterns`, and pass `--channels my.json`
-(CLI) — or replace the default config. `ax_*` channels flagged `unit_g` are
-auto-converted g → m/s².
+Channel names differ between recordings. Three ways to map signals:
+
+1. **CDL upload (recommended)** — attach a per-vehicle `.cdl` channel-definition file
+   when uploading a recording (web UI) or pass `--cdl vehicle.cdl` on the CLI.
+   DriveScope parses explicit assignments (`ax_filt = Accel_Filt_X`) or auto-assigns
+   from a channel list using name/unit heuristics. See
+   `drivescope/config/examples/vehicle_example.cdl`.
+2. **Regex patterns** — edit `drivescope/config/channels.json` and add the file's
+   actual channel name (or a regex) to the relevant signal's `patterns`.
+3. **Custom JSON map** — pass `--channels my_channels.json` on the CLI.
+
+`ax_*` channels flagged `unit_g` are auto-converted g → m/s².
 
 ## Tuning the diagnosis
 

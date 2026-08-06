@@ -16,10 +16,10 @@ def _ds(sigs, step=2):
     return {k: np.round(np.asarray(v, float)[::step], 3).tolist() for k, v in sigs.items()}
 
 
-def analyze(path, channel_config=None, max_events=24, vehicle_cfg=None):
+def analyze(path, channel_config=None, cdl_assignments=None, max_events=24, vehicle_cfg=None):
     from . import vehicle as veh_cfg_mod
     vcfg = vehicle_cfg if vehicle_cfg is not None else veh_cfg_mod.load()
-    cmap = ChannelMap(channel_config)
+    cmap = ChannelMap(channel_config, cdl_assignments=cdl_assignments)
     rec = Recording(path, cmap)
     t0, t1 = rec.duration()
 
@@ -59,6 +59,8 @@ def analyze(path, channel_config=None, max_events=24, vehicle_cfg=None):
     return {
         "file": str(path), "duration": [round(t0, 2), round(t1, 2)],
         "channels_resolved": cmap.resolved, "channels_unresolved": cmap.unresolved,
+        "channels_cdl": cmap.cdl_used,
+        "cdl_assignments": dict(cmap.cdl_assignments),
         "roles": {c: cmap.role(c) for c in cmap.resolved},
         "n_events": len(results), "by_type": by_type, "events": results,
         "debug": debug,

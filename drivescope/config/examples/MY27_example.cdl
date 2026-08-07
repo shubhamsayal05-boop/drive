@@ -1,0 +1,19 @@
+# Vehicle: MY27 2.0L JL EVO QG2 I4 X2
+# DriveScope CDL — maps canonical signals to INCA channel names
+
+ax_filt = Accel_Filt_X
+ax_raw = Accel_Raw_X
+az_raw = Accel_Raw_Z
+engine_speed = EngineSpeed_W
+turbine_speed = TurbineSpeed
+vehicle_speed = VehicleSpeedVSOSig
+pedal = GasPedalPosition_W
+gear_act = st_GearAct
+gear_tgt = TargetGear
+eng_trq = ActMod_trqCrS
+shift_in_progress = ShiftInProgress
+tcc = TorqueConverterSts
+brake = Brake
+standstill = VehicleStandStillSts
+stopstart = STOP_START_STAT
+selector = SelectorLever

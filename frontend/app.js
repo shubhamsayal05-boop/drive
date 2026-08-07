@@ -76,9 +76,11 @@
 
     // channel resolution summary
     const nun = (result.channels_unresolved || []).length;
+    const cdlNote = result.cdl_file ? ` · CDL: <b>${result.cdl_file}</b>` : (result.cdl_vehicle ? ` · vehicle: <b>${result.cdl_vehicle}</b>` : "");
     const chip = elH("div", "ds-chan",
       `<b>Channels:</b> ${Object.keys(result.channels_resolved).length} resolved` +
-      (nun ? ` · <span style="color:#e3b341">${nun} unresolved: ${result.channels_unresolved.join(", ")}</span>` : ` · <span style="color:#3fce6a">all mapped</span>`));
+      (nun ? ` · <span style="color:#e3b341">${nun} unresolved: ${result.channels_unresolved.join(", ")}</span>` : ` · <span style="color:#3fce6a">all mapped</span>`) +
+      cdlNote);
     root.appendChild(chip);
 
     if (!result.events.length) {

@@ -37,6 +37,7 @@ interactive multi-channel scope you can scrub.
 ```
 drivescope/
   channel_map.py   configurable canonical-signal resolver
+  cdl_parser.py    vehicle .cdl file parser + auto signal assignment
   loader.py        MDF load + resample (handles text/enum channels)
   events.py        event detection & classification
   metrics.py       drivability metrics
@@ -59,18 +60,90 @@ pip install -r requirements.txt
 ./run.sh
 #   or:  uvicorn drivescope.api:app --port 8000
 
+# Two modes in the web UI:
+#   Single file — quick analysis of one recording
+#   Benchmark   — multiple vehicles, many recordings, background batch processing
+
 # CLI (standalone offline report)
 python -m drivescope.cli analyze path/to/recording.dat -o report.html
-#   options: --json out.json   --channels my_channels.json   --max-events N
+#   options: --json out.json   --channels my_channels.json   --cdl vehicle.cdl   --max-events N
 ```
 
 ## Adapting to a different program / OEM
 
-Channel names differ between recordings. If something shows as *unresolved*,
-copy `drivescope/config/channels.json`, add the file's actual channel name (or a
-regex) to the relevant signal's `patterns`, and pass `--channels my.json`
-(CLI) — or replace the default config. `ax_*` channels flagged `unit_g` are
+Channel names differ between recordings. Two options:
+
+### Option A — Upload a vehicle `.cdl` file (recommended)
+
+Each vehicle program can ship a **CDL (Channel Definition List)** that maps
+DriveScope's canonical signals to the INCA channel names for that vehicle.
+Upload the `.cdl` alongside your `.dat` recording in the web UI, or pass it on
+the CLI:
+
+```bash
+python -m drivescope.cli analyze recording.dat --cdl MY27.cdl -o report.html
+```
+
+Supported CDL formats (auto-detected):
+
+| Format | Example |
+|--------|---------|
+| Key=value | `ax_filt = Accel_Filt_X` |
+| Arrow | `pedal -> GasPedalPosition_W` |
+| CSV | `signal,channel,unit` header row |
+| JSON | `{"mappings": {"pedal": "GasPedalPosition_W"}}` |
+| Channel list | one INCA name per line — fuzzy auto-assigned |
+
+See `drivescope/config/examples/MY27_example.cdl` for a template.
+
+### Option B — Custom channel-map JSON
+
+If something shows as *unresolved*, copy `drivescope/config/channels.json`, add
+the file's actual channel name (or a regex) to the relevant signal's `patterns`,
+and pass `--channels my.json` (CLI). `ax_*` channels flagged `unit_g` are
 auto-converted g → m/s².
+
+## Multi-vehicle benchmarking
+
+Use the **Benchmark** tab in the web UI to compare drivability across multiple
+vehicles and many recordings (200 MB+ `.dat` / `.mf4` files are streamed to disk
+and processed in the background).
+
+After processing, open **Pedal Benchmark Charts** for Cadet-style comparison curves
+(CAN Pedal % vs metric) across all vehicles in the session.
+
+### PedalBenchmark metrics (53 built-in, extensible)
+
+| Category | Metrics |
+|----------|---------|
+| Time to Distance | 5, 20, 40, 110, 220, 440 yards |
+| Average Acceleration | 0–10, 10–25, 25–40, 40–55, 55–70 MPH speed bins |
+| Acceleration in Gear | 1st through 10th gear |
+| Feel Metrics | Peak accel, peak RPM, time to 90% peak, initial rate, time to 0.1g, 2.0s/0.8s ratio |
+| Brake / Pedal | Tip-in to 1mph, brake-to-tip-in timing, instantaneous accel at tip-in, … |
+| ESS Metrics | Stumble, peak accel, brake/pedal response times |
+| Acceleration Response | Dip area, G-dip, stabilization point value/index |
+| Turbo | NA gradient (Slope-1), boost gradient (Slope-2), boost delay, recovery delay, pos/neg accel % |
+
+Metric definitions live in `drivescope/pedal_benchmark/catalog.json` — add new
+entries to extend without code changes (compute types in `compute.py`).
+
+**Workflow:**
+1. Create a benchmark session (e.g. "Q4 2026 drivability study")
+2. Add vehicles — link each to a saved vehicle profile (with CDL) or add ad-hoc
+3. Upload multiple recordings per vehicle
+4. Click **Run benchmark** — files are processed sequentially in the background
+5. View aggregate results and drill into individual recordings
+
+**Vehicle registry** (`~/.drivescope/vehicles/`): save reusable vehicle profiles
+with config + CDL via `POST /api/vehicles` and `POST /api/vehicles/{id}/cdl`.
+
+**Benchmark storage** (`~/.drivescope/benchmarks/`): sessions persist across
+restarts. Per-file summaries are stored for fast comparison tables; full analysis
+JSON is saved for drill-down.
+
+Custom cross-vehicle benchmark metrics can be added to the aggregate block — the
+`metrics` field in the aggregate result is reserved for future KPI definitions.
 
 ## Tuning the diagnosis
 

@@ -1,0 +1,95 @@
+{
+  "_comment": "PedalBenchmark-style metrics catalog. X-axis is always CAN Pedal [%]. Curves are binned by pedal at tip-in.",
+  "categories": [
+  {
+    "id": "time_to_distance",
+    "name": "Time to Distance",
+    "metrics": [
+      {"id": "time_to_5_yards", "name": "Time to 5 Yards", "unit": "s", "y_label": "Time to 5 Yards [s]", "yards": 5},
+      {"id": "time_to_20_yards", "name": "Time to 20 Yards", "unit": "s", "y_label": "Time to 20 Yards [s]", "yards": 20},
+      {"id": "time_to_40_yards", "name": "Time to 40 Yards", "unit": "s", "y_label": "Time to 40 Yards [s]", "yards": 40},
+      {"id": "time_to_110_yards", "name": "Time to 110 Yards", "unit": "s", "y_label": "Time to 110 Yards [s]", "yards": 110},
+      {"id": "time_to_220_yards", "name": "Time to 220 Yards", "unit": "s", "y_label": "Time to 220 Yards [s]", "yards": 220},
+      {"id": "time_to_440_yards", "name": "Time to 440 Yards", "unit": "s", "y_label": "Time to 440 Yards [s]", "yards": 440}
+    ]
+  },
+  {
+    "id": "average_acceleration",
+    "name": "Average Acceleration",
+    "metrics": [
+      {"id": "avg_accel_0_10_mph", "name": "Average Acceleration Between 0-10 MPH", "unit": "g", "y_label": "Average Acceleration Between 0-10 MPH [g]", "speed_lo_mph": 0, "speed_hi_mph": 10},
+      {"id": "avg_accel_10_25_mph", "name": "Average Acceleration Between 10-25 MPH", "unit": "g", "y_label": "Average Acceleration Between 10-25 MPH [g]", "speed_lo_mph": 10, "speed_hi_mph": 25},
+      {"id": "avg_accel_25_40_mph", "name": "Average Acceleration Between 25-40 MPH", "unit": "g", "y_label": "Average Acceleration Between 25-40 MPH [g]", "speed_lo_mph": 25, "speed_hi_mph": 40},
+      {"id": "avg_accel_40_55_mph", "name": "Average Acceleration Between 40-55 MPH", "unit": "g", "y_label": "Average Acceleration Between 40-55 MPH [g]", "speed_lo_mph": 40, "speed_hi_mph": 55},
+      {"id": "avg_accel_55_70_mph", "name": "Average Acceleration Between 55-70 MPH", "unit": "g", "y_label": "Average Acceleration Between 55-70 MPH [g]", "speed_lo_mph": 55, "speed_hi_mph": 70}
+    ]
+  },
+  {
+    "id": "acceleration_in_gear",
+    "name": "Acceleration in Gear",
+    "metrics": [
+      {"id": "accel_gear_1", "name": "1st Gear Acceleration", "unit": "g", "y_label": "1st Gear Acceleration [g]", "gear": 1},
+      {"id": "accel_gear_2", "name": "2nd Gear Acceleration", "unit": "g", "y_label": "2nd Gear Acceleration [g]", "gear": 2},
+      {"id": "accel_gear_3", "name": "3rd Gear Acceleration", "unit": "g", "y_label": "3rd Gear Acceleration [g]", "gear": 3},
+      {"id": "accel_gear_4", "name": "4th Gear Acceleration", "unit": "g", "y_label": "4th Gear Acceleration [g]", "gear": 4},
+      {"id": "accel_gear_5", "name": "5th Gear Acceleration", "unit": "g", "y_label": "5th Gear Acceleration [g]", "gear": 5},
+      {"id": "accel_gear_6", "name": "6th Gear Acceleration", "unit": "g", "y_label": "6th Gear Acceleration [g]", "gear": 6},
+      {"id": "accel_gear_7", "name": "7th Gear Acceleration", "unit": "g", "y_label": "7th Gear Acceleration [g]", "gear": 7},
+      {"id": "accel_gear_8", "name": "8th Gear Acceleration", "unit": "g", "y_label": "8th Gear Acceleration [g]", "gear": 8},
+      {"id": "accel_gear_9", "name": "9th Gear Acceleration", "unit": "g", "y_label": "9th Gear Acceleration [g]", "gear": 9},
+      {"id": "accel_gear_10", "name": "10th Gear Acceleration", "unit": "g", "y_label": "10th Gear Acceleration [g]", "gear": 10}
+    ]
+  },
+  {
+    "id": "feel_metrics",
+    "name": "Feel Metrics",
+    "metrics": [
+      {"id": "peak_acceleration", "name": "Peak Acceleration", "unit": "G", "y_label": "Peak Acceleration [G]", "type": "peak_accel_g"},
+      {"id": "peak_rpm", "name": "Peak RPM", "unit": "rpm", "y_label": "Peak RPM [RPM]", "type": "peak_rpm"},
+      {"id": "time_to_90pct_peak_accel", "name": "Time to 90% Peak Acceleration", "unit": "s", "y_label": "Time to 90% Peak Acceleration [s]", "type": "time_90pct_peak_accel"},
+      {"id": "initial_accel_rate", "name": "Initial Acceleration Rate", "unit": "g/s", "y_label": "Initial Acceleration Rate [g/s]", "type": "initial_accel_rate"},
+      {"id": "time_to_0_1g", "name": "Time to 0.1g", "unit": "s", "y_label": "Time to 0.1g [s]", "type": "time_to_0_1g"},
+      {"id": "accel_ratio_2s_0_8s", "name": "2.0s Accel / 0.8s Accel", "unit": "g/g", "y_label": "2.0s Accel/0.8s Accel [g/g]", "type": "accel_ratio_2s_0_8s"}
+    ]
+  },
+  {
+    "id": "brake_pedal",
+    "name": "Brake / Pedal Transitions",
+    "metrics": [
+      {"id": "time_pedal_tipin_to_1mph", "name": "Time from Accelerator Pedal tip in to 1mph", "unit": "s", "y_label": "Time from Accelerator Pedal tip in to 1mph [s]", "type": "pedal_tipin_to_1mph"},
+      {"id": "time_70pct_brake_to_1mph", "name": "Time from 70% brake pressure to 1mph", "unit": "s", "y_label": "Time from 70% brake pressure to 1mph [s]", "type": "brake_70_to_1mph"},
+      {"id": "time_70pct_brake_to_tipin", "name": "Time from 70% brake pressure to Accelerator Pedal tip-in", "unit": "s", "y_label": "Time from 70% brake pressure to Accelerator Pedal tip-in [s]", "type": "brake_70_to_tipin"},
+      {"id": "time_70pct_brake_to_0_1g", "name": "Time from 70% brake pressure to Accel_Filt_X .1g", "unit": "s", "y_label": "Time from 70% brake pressure to Accel_Filt_X .1g [s]", "type": "brake_70_to_0_1g"},
+      {"id": "peak_accel_brake_to_tipin", "name": "Peak acceleration between 70% brake release to Accelerator Pedal tip-in", "unit": "g", "y_label": "Peak acceleration (Accel_Filt_X) between 70% brake release to Accelerator Pedal tip-in [g]", "type": "peak_accel_brake_to_tipin"},
+      {"id": "instant_accel_at_tipin", "name": "Instantaneous Acceleration at Accelerator Pedal tip in", "unit": "g", "y_label": "Instantaneous Acceleration (Accel_Filt_X) at Accelerator Pedal tip in [g]", "type": "instant_accel_at_tipin"}
+    ]
+  },
+  {
+    "id": "ess_metrics",
+    "name": "ESS Metrics",
+    "metrics": [
+      {"id": "stumble_metric", "name": "Stumble Metric", "unit": "g/s", "y_label": "Stumble Metric [g/s]", "type": "stumble"},
+      {"id": "peak_accel_mps2", "name": "Peak Accel", "unit": "m/s²", "y_label": "Peak Accel [m/s²]", "type": "peak_accel_mps2"},
+      {"id": "time_0_brake_to_peak_g", "name": "Time from 0 brake pressure to peak g", "unit": "s", "y_label": "Time from 0 brake pressure to peak g [s]", "type": "brake_0_to_peak_g"},
+      {"id": "time_0_brake_to_peak_rpm", "name": "Time from 0 brake pressure to peak RPM", "unit": "s", "y_label": "Time from 0 brake pressure to peak RPM [s]", "type": "brake_0_to_peak_rpm"},
+      {"id": "time_0_brake_to_movement", "name": "Time from 0 brake pressure to initial movement", "unit": "s", "y_label": "Time from 0 brake pressure to initial movement [s]", "type": "brake_0_to_movement"},
+      {"id": "time_0_pedal_to_movement", "name": "Time from 0 accelerator pedal apply to initial movement", "unit": "s", "y_label": "Time from 0 accelerator pedal apply to initial movement [s]", "type": "pedal_0_to_movement"},
+      {"id": "time_brake_release_to_0_1g", "name": "Time from brake release to 0.1g acceleration", "unit": "s", "y_label": "Time from brake release to 0.1g acceleration [s]", "type": "brake_release_to_0_1g"},
+      {"id": "time_pedal_apply_to_0_1g", "name": "Time from accelerator pedal apply to 0.1g acceleration", "unit": "s", "y_label": "Time from accelerator pedal apply to 0.1g acceleration [s]", "type": "pedal_apply_to_0_1g"},
+      {"id": "time_0_brake_to_switch", "name": "Time from 0 brake pressure to brake status switch", "unit": "s", "y_label": "Time from 0 brake pressure to brake status switch [s]", "type": "brake_0_to_switch"}
+    ]
+  },
+  {
+    "id": "turbo",
+    "name": "Turbocharged Graphs",
+    "metrics": [
+      {"id": "na_gradient", "name": "Naturally Aspirated Gradient", "unit": "", "y_label": "Naturally Aspirated Gradient [ ]", "type": "na_gradient"},
+      {"id": "boost_gradient", "name": "Boost Gradient", "unit": "", "y_label": "Boost Gradient [ ]", "type": "boost_gradient"},
+      {"id": "turbo_recovery_delay", "name": "Turbo Boost Recovery Time Delay", "unit": "s", "y_label": "Turbo Boost Recovery Time Delay [s]", "type": "turbo_recovery_delay"},
+      {"id": "char_accel_ratio", "name": "Characteristic Acceleration Ratio", "unit": "", "y_label": "Characteristic Acceleration Ratio [ ]", "type": "char_accel_ratio"},
+      {"id": "pos_accel_pct", "name": "Positive Acceleration Percentage", "unit": "%", "y_label": "Positive Acceleration Percentage [ ]", "type": "pos_accel_pct"},
+      {"id": "neg_accel_pct", "name": "Negative Acceleration Percentage", "unit": "%", "y_label": "Negative Acceleration Percentage [ ]", "type": "neg_accel_pct"}
+    ]
+  }
+  ]
+}

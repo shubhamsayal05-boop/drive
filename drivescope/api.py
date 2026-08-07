@@ -14,6 +14,7 @@ from . import vehicle as vehicle_cfg
 from . import vehicles as veh_reg
 from . import benchmark as bench
 from .cdl_parser import parse_cdl, preview_mapping
+from .pedal_benchmark import load_catalog, list_metrics
 from .uploads import stream_to_disk
 
 FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
@@ -82,6 +83,32 @@ async def api_vehicle_cdl(vehicle_id: str, cdl: UploadFile = File(...)):
 
 
 # ---- benchmark sessions ----
+
+@app.get("/api/pedal-benchmark/catalog")
+def api_pedal_catalog():
+    return JSONResponse(load_catalog())
+
+
+@app.get("/api/pedal-benchmark/metrics")
+def api_pedal_metrics():
+    return JSONResponse(list_metrics())
+
+
+@app.get("/api/benchmarks/{session_id}/pedal-benchmark")
+def api_session_pedal_benchmark(session_id: str):
+    try:
+        return JSONResponse(bench.get_session_pedal_comparison(session_id))
+    except KeyError:
+        raise HTTPException(404, "Benchmark session not found")
+
+
+@app.get("/api/benchmarks/{session_id}/vehicles/{session_vehicle_id}/recordings/{recording_id}/pedal-benchmark")
+def api_recording_pedal_benchmark(session_id: str, session_vehicle_id: str, recording_id: str):
+    result = bench.get_pedal_benchmark(session_id, session_vehicle_id, recording_id)
+    if not result:
+        raise HTTPException(404, "Pedal benchmark not found")
+    return JSONResponse(result)
+
 
 @app.get("/api/benchmarks")
 def api_list_benchmarks():
@@ -206,9 +233,11 @@ def index():
     css = (FRONTEND / "styles.css").read_text(encoding="utf-8")
     js = (FRONTEND / "app.js").read_text(encoding="utf-8")
     bench_js = (FRONTEND / "benchmark.js").read_text(encoding="utf-8")
+    pedal_js = (FRONTEND / "pedal_charts.js").read_text(encoding="utf-8")
     html = html.replace('<link rel="stylesheet" href="/static/styles.css">', f"<style>\n{css}\n</style>")
     html = html.replace('<script src="/static/app.js"></script>', f"<script>\n{js}\n</script>")
     html = html.replace('<script src="/static/benchmark.js"></script>', f"<script>\n{bench_js}\n</script>")
+    html = html.replace('<script src="/static/pedal_charts.js"></script>', f"<script>\n{pedal_js}\n</script>")
     return HTMLResponse(html, media_type="text/html; charset=utf-8")
 
 

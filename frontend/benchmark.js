@@ -272,11 +272,13 @@ const DriveScopeBench = (() => {
     const agg = session.aggregate || {};
     let html = `
       <button class="bench-back">← Back to setup</button>
+      <button class="bench-primary" id="benchPedalBtn" style="margin-left:10px">📊 Pedal Benchmark Charts</button>
       <h2 class="bench-res-title">${session.name} — Results</h2>
       <div class="bench-agg">
         <div class="bench-stat"><span>${agg.completed_recordings || 0}</span><label>Recordings</label></div>
         <div class="bench-stat"><span>${agg.total_events || 0}</span><label>Events detected</label></div>
-        <div class="bench-stat"><span>${Object.keys(agg.verdict_counts || {}).length}</span><label>Verdict types</label></div>
+        <div class="bench-stat"><span>${(agg.pedal_benchmark || {}).total_tip_ins || 0}</span><label>Tip-in events</label></div>
+        <div class="bench-stat"><span id="pbMetricCount">—</span><label>Pedal metrics</label></div>
       </div>`;
 
     if (agg.by_vehicle && agg.by_vehicle.length) {
@@ -301,9 +303,25 @@ const DriveScopeBench = (() => {
       html += "</tbody></table></div>";
     });
 
-    html += `<p class="bench-note">Custom benchmark metrics can be added to the aggregate block — tell us which KPIs to compare across vehicles.</p>`;
+    html += `<p class="bench-note">PedalBenchmark metrics across 7 categories (Time to Distance, Average Acceleration, Acceleration in Gear, Feel Metrics, Brake/Pedal, ESS, Turbo). Click <b>Pedal Benchmark Charts</b> to compare vehicles like Cadet PedalBenchmark. Send additional metric definitions to extend the catalog.</p>`;
     res.innerHTML = html;
+    fetch("/api/pedal-benchmark/metrics").then(r=>r.json()).then(m=>{
+      const el=document.getElementById("pbMetricCount");
+      if(el) el.textContent=m.length;
+    }).catch(()=>{});
     res.querySelector(".bench-back").onclick = () => renderSetup(root);
+    res.querySelector("#benchPedalBtn").onclick = () => {
+      let pbRoot = document.getElementById("pedalBenchmark");
+      if (!pbRoot) {
+        pbRoot = document.createElement("div");
+        pbRoot.id = "pedalBenchmark";
+        pbRoot.className = "pb-root";
+        root.parentElement.appendChild(pbRoot);
+      }
+      res.style.display = "none";
+      pbRoot.style.display = "block";
+      DriveScopePedal.mount(pbRoot, session.id);
+    };
   }
 
   function showDetail(root, result) {

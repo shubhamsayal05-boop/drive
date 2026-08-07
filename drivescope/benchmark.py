@@ -22,6 +22,7 @@ from pathlib import Path
 
 from . import vehicles as veh_reg
 from .engine import analyze, summarize
+from .pedal_benchmark import compute as pedal_compute
 from .uploads import CHUNK_SIZE
 
 BENCHMARK_DIR = veh_reg.REGISTRY_DIR.parent / "benchmarks"
@@ -256,6 +257,35 @@ def remove_recording(session_id: str, session_vehicle_id: str, recording_id: str
     return get_session(session_id)
 
 
+def get_pedal_benchmark(session_id: str, session_vehicle_id: str, recording_id: str) -> dict | None:
+    p = _session_dir(session_id) / "vehicles" / session_vehicle_id / "results" / f"{recording_id}.pedal_benchmark.json"
+    if not p.exists():
+        return None
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def get_session_pedal_comparison(session_id: str) -> dict:
+    """Build multi-vehicle pedal benchmark comparison for chart overlay."""
+    from .pedal_benchmark import load_catalog, merge_curves_for_comparison
+    manifest = _load_manifest(session_id)
+    recordings = []
+    for sv in manifest.get("vehicles", []):
+        for rec in sv.get("recordings", []):
+            if rec.get("status") != "completed":
+                continue
+            pb = get_pedal_benchmark(session_id, sv["id"], rec["id"])
+            if not pb:
+                continue
+            recordings.append({
+                "id": rec["id"],
+                "filename": rec.get("filename"),
+                "label": rec.get("filename"),
+                "vehicle_name": sv.get("name"),
+                "pedal_benchmark": pb,
+            })
+    return merge_curves_for_comparison(recordings)
+
+
 def get_recording_result(session_id: str, session_vehicle_id: str, recording_id: str) -> dict | None:
     p = _session_dir(session_id) / "vehicles" / session_vehicle_id / "results" / f"{recording_id}.json"
     if not p.exists():
@@ -302,11 +332,26 @@ def _process_recording(session_id: str, sv: dict, rec: dict, manifest: dict) -> 
             "vehicle_name": sv.get("name"),
         }
         summary = summarize(result)
+        # PedalBenchmark metrics (Cadet-style curves)
+        try:
+            pedal_result = pedal_compute(str(rec_path), cdl_path=cdl)
+            summary["pedal_benchmark"] = {
+                "n_tip_ins": pedal_result.get("n_tip_ins", 0),
+                "n_metrics": len(pedal_result.get("curves") or {}),
+            }
+        except Exception as pb_err:
+            traceback.print_exc()
+            pedal_result = {"error": str(pb_err), "curves": {}}
+            summary["pedal_benchmark"] = {"error": str(pb_err)}
+
         results_dir = vd / "results"
         results_dir.mkdir(exist_ok=True)
         (results_dir / f"{rid}.json").write_text(json.dumps(result, separators=(",", ":")), encoding="utf-8")
         (results_dir / f"{rid}.summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        (results_dir / f"{rid}.pedal_benchmark.json").write_text(
+            json.dumps(pedal_result, separators=(",", ":")), encoding="utf-8")
         rec["summary"] = summary
+        rec["pedal_benchmark"] = {"n_tip_ins": pedal_result.get("n_tip_ins", 0), "curves": bool(pedal_result.get("curves"))}
         rec["status"] = "completed"
         rec["error"] = None
     except Exception as e:
@@ -397,9 +442,22 @@ def _aggregate(manifest: dict) -> dict:
         "by_type": by_type,
         "by_vehicle": by_vehicle,
         "channels_unresolved": sorted(unresolved_channels),
-        # Placeholder bucket for future custom benchmark metrics
-        "metrics": {},
+        "pedal_benchmark": _aggregate_pedal(manifest),
     }
+
+
+def _aggregate_pedal(manifest: dict) -> dict:
+    """Summarize pedal benchmark availability across session."""
+    total_tip_ins = 0
+    by_vehicle = []
+    for sv in manifest.get("vehicles", []):
+        v_tips = 0
+        for rec in sv.get("recordings", []):
+            pb = rec.get("pedal_benchmark") or {}
+            v_tips += pb.get("n_tip_ins", 0)
+            total_tip_ins += pb.get("n_tip_ins", 0)
+        by_vehicle.append({"name": sv.get("name"), "tip_ins": v_tips})
+    return {"total_tip_ins": total_tip_ins, "by_vehicle": by_vehicle}
 
 
 def start_processing(session_id: str) -> dict:

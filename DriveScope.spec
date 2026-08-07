@@ -17,13 +17,15 @@ hiddenimports += [
     "drivescope.metrics", "drivescope.diagnostics", "drivescope.sdv_map",
     "drivescope.channel_map", "drivescope.loader", "drivescope.report", "drivescope.cli",
     "drivescope.cdl_parser", "drivescope.vehicles", "drivescope.benchmark", "drivescope.uploads",
+    "drivescope.pedal_benchmark", "drivescope.pedal_benchmark.compute",
 ]
 
 # web assets + channel/SDV config (config/*.json must ship inside the exe)
 datas += [
     ("frontend", "frontend"),
     ("drivescope/config", "drivescope/config"),
-    ("drivescope", "drivescope"),   # ship the package source so submodule import always resolves
+    ("drivescope/pedal_benchmark", "drivescope/pedal_benchmark"),
+    ("drivescope", "drivescope"),
 ]
 
 a = Analysis(["launch.py"], pathex=["."], binaries=binaries, datas=datas,

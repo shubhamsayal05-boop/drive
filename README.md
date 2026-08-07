@@ -105,9 +105,27 @@ auto-converted g → m/s².
 
 ## Multi-vehicle benchmarking
 
-Use the **Benchmark** tab in the web UI (or the API) to compare drivability across
-multiple vehicles and many recordings (200 MB+ `.dat` / `.mf4` files are streamed
-to disk and processed in the background).
+Use the **Benchmark** tab in the web UI to compare drivability across multiple
+vehicles and many recordings (200 MB+ `.dat` / `.mf4` files are streamed to disk
+and processed in the background).
+
+After processing, open **Pedal Benchmark Charts** for Cadet-style comparison curves
+(CAN Pedal % vs metric) across all vehicles in the session.
+
+### PedalBenchmark metrics (48 built-in, extensible)
+
+| Category | Metrics |
+|----------|---------|
+| Time to Distance | 5, 20, 40, 110, 220, 440 yards |
+| Average Acceleration | 0–10, 10–25, 25–40, 40–55, 55–70 MPH speed bins |
+| Acceleration in Gear | 1st through 10th gear |
+| Feel Metrics | Peak accel, peak RPM, time to 90% peak, initial rate, time to 0.1g, 2.0s/0.8s ratio |
+| Brake / Pedal | Tip-in to 1mph, brake-to-tip-in timing, instantaneous accel at tip-in, … |
+| ESS Metrics | Stumble, peak accel, brake/pedal response times |
+| Turbo | NA gradient, boost gradient, recovery delay, char accel ratio, pos/neg accel % |
+
+Metric definitions live in `drivescope/pedal_benchmark/catalog.json` — add new
+entries to extend without code changes (compute types in `compute.py`).
 
 **Workflow:**
 1. Create a benchmark session (e.g. "Q4 2026 drivability study")

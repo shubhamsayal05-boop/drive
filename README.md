@@ -60,6 +60,10 @@ pip install -r requirements.txt
 ./run.sh
 #   or:  uvicorn drivescope.api:app --port 8000
 
+# Two modes in the web UI:
+#   Single file — quick analysis of one recording
+#   Benchmark   — multiple vehicles, many recordings, background batch processing
+
 # CLI (standalone offline report)
 python -m drivescope.cli analyze path/to/recording.dat -o report.html
 #   options: --json out.json   --channels my_channels.json   --cdl vehicle.cdl   --max-events N
@@ -98,6 +102,29 @@ If something shows as *unresolved*, copy `drivescope/config/channels.json`, add
 the file's actual channel name (or a regex) to the relevant signal's `patterns`,
 and pass `--channels my.json` (CLI). `ax_*` channels flagged `unit_g` are
 auto-converted g → m/s².
+
+## Multi-vehicle benchmarking
+
+Use the **Benchmark** tab in the web UI (or the API) to compare drivability across
+multiple vehicles and many recordings (200 MB+ `.dat` / `.mf4` files are streamed
+to disk and processed in the background).
+
+**Workflow:**
+1. Create a benchmark session (e.g. "Q4 2026 drivability study")
+2. Add vehicles — link each to a saved vehicle profile (with CDL) or add ad-hoc
+3. Upload multiple recordings per vehicle
+4. Click **Run benchmark** — files are processed sequentially in the background
+5. View aggregate results and drill into individual recordings
+
+**Vehicle registry** (`~/.drivescope/vehicles/`): save reusable vehicle profiles
+with config + CDL via `POST /api/vehicles` and `POST /api/vehicles/{id}/cdl`.
+
+**Benchmark storage** (`~/.drivescope/benchmarks/`): sessions persist across
+restarts. Per-file summaries are stored for fast comparison tables; full analysis
+JSON is saved for drill-down.
+
+Custom cross-vehicle benchmark metrics can be added to the aggregate block — the
+`metrics` field in the aggregate result is reserved for future KPI definitions.
 
 ## Tuning the diagnosis
 

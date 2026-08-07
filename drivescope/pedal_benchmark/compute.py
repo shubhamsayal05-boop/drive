@@ -217,6 +217,94 @@ def _movement_time(veh, grid, i0, threshold_kph=1.6):
     return float(grid[idx[0]] - grid[i0])
 
 
+def _response_window(ax_g, grid, i0, window=5.0):
+    """Slice accel [g] and local time after tip-in."""
+    if ax_g is None:
+        return None, None, None
+    w = (grid >= grid[i0]) & (grid <= grid[i0] + window)
+    if w.sum() < 12:
+        return None, None, None
+    a = np.asarray(ax_g[w], float)
+    t = np.asarray(grid[w], float) - grid[i0]
+    dt = float(grid[1] - grid[0])
+    return a, t, dt
+
+
+def _turbo_slope_analysis(ax_g, grid, i0, window=5.0):
+    """NA gradient (Slope-1), Boost gradient (Slope-2), Boost delay per PowerPoint methodology.
+
+    Slope-1: max d(ax)/dt on the first rising segment before peak.
+    Slope-2: max d(ax)/dt on the second rising segment (post-dip turbo contribution).
+    Boost delay: time from extended Slope-1 line intersecting True Peak G to actual peak time.
+    """
+    a, t, dt = _response_window(ax_g, grid, i0, window)
+    if a is None:
+        return None, None, None
+    grad = np.gradient(a, dt)
+    ipk = int(np.nanargmax(a))
+    peak_g = float(a[ipk])
+    peak_t = float(t[ipk])
+    if peak_g < 0.06 or ipk < 4:
+        return None, None, None
+
+    # split rise into Slope-1 (first half) and Slope-2 (second half to peak)
+    mid = max(3, ipk // 2)
+    na_grad = float(np.nanmax(grad[:mid]))
+    boost_grad = float(np.nanmax(grad[mid:ipk + 1])) if ipk - mid >= 2 else None
+
+    # Boost delay: extend initial slope from (t[0], a[0]) at na_grad until peak_g
+    boost_delay = None
+    if na_grad and na_grad > 0.02:
+        a0 = float(a[0])
+        t_int = (peak_g - a0) / na_grad
+        if 0 < t_int < peak_t:
+            boost_delay = float(peak_t - t_int)
+
+    return na_grad, boost_grad, boost_delay
+
+
+def _accel_dip_metrics(ax_g, grid, i0, window=4.0):
+    """Acceleration Dip Area and G-dip after initial peak."""
+    a, t, dt = _response_window(ax_g, grid, i0, window)
+    if a is None:
+        return None, None
+    ipk = int(np.nanargmax(a))
+    if ipk < 2 or ipk >= len(a) - 3:
+        return None, None
+    peak = float(a[ipk])
+    post = a[ipk:]
+    itrough_rel = int(np.nanargmin(post[1:])) + 1 if len(post) > 2 else 0
+    itrough = ipk + itrough_rel
+    g_dip = float(max(0.0, peak - a[itrough]))
+    dip_seg = np.maximum(peak - a[ipk:itrough + 1], 0.0)
+    trapz = np.trapezoid if hasattr(np, "trapezoid") else np.trapz
+    dip_area = float(trapz(dip_seg, dx=dt)) if len(dip_seg) > 1 else 0.0
+    return dip_area, g_dip
+
+
+def _stabilization_point(ax_g, grid, i0, window=5.0):
+    """Value and sample index where accel derivative stabilizes after peak."""
+    a, t, dt = _response_window(ax_g, grid, i0, window)
+    if a is None:
+        return None, None
+    grad = np.gradient(a, dt)
+    ipk = int(np.nanargmax(a))
+    if ipk >= len(a) - 5:
+        return float(a[-1]), float(len(a) - 1)
+    post = np.abs(grad[ipk:])
+    ref = float(np.nanmax(np.abs(grad[:ipk + 1]))) if ipk > 0 else 0.5
+    thr = max(0.05, 0.15 * ref)
+    stab_rel = None
+    for j in range(2, len(post) - 4):
+        if float(np.nanmean(post[j:j + 5])) < thr:
+            stab_rel = j
+            break
+    if stab_rel is None:
+        stab_rel = len(post) - 1
+    idx = ipk + stab_rel
+    return float(a[idx]), float(idx)
+
+
 def _compute_event_metrics(ev, sig, metric_defs):
     """Compute all applicable metrics for one tip-in event."""
     grid = sig["t"]
@@ -228,6 +316,11 @@ def _compute_event_metrics(ev, sig, metric_defs):
     ax = sig.get("ax_filt")
     brk = sig.get("brake")
     ax_g = _ax_g(ax) if ax is not None else None
+
+    # pre-compute turbo / response-shape metrics shared across types
+    na_g, boost_g, boost_dly = _turbo_slope_analysis(ax_g, grid, i0) if ax_g is not None else (None, None, None)
+    dip_area, g_dip = _accel_dip_metrics(ax_g, grid, i0) if ax_g is not None else (None, None)
+    stab_val, stab_idx = _stabilization_point(ax_g, grid, i0) if ax_g is not None else (None, None)
 
     out = {}
     for m in metric_defs:
@@ -294,14 +387,19 @@ def _compute_event_metrics(ev, sig, metric_defs):
             elif t == "brake_0_to_switch":
                 out[mid] = None
             elif t == "na_gradient":
-                out[mid] = _initial_accel_rate(ax_g, grid, i0, 1.5)
+                out[mid] = na_g
             elif t == "boost_gradient":
-                # proxy: accel rate in 1-3s window minus initial (turbo spool)
-                r0 = _initial_accel_rate(ax_g, grid, i0, 0.5)
-                r1 = _initial_accel_rate(ax_g, grid, i0, 2.5)
-                out[mid] = float(r1 - r0) if r0 is not None and r1 is not None else None
-            elif t == "turbo_recovery_delay":
-                out[mid] = _time_to_threshold(ax_g, grid, i0, 0.15, 4.0)
+                out[mid] = boost_g
+            elif t in ("turbo_recovery_delay", "boost_delay"):
+                out[mid] = boost_dly
+            elif t == "accel_dip_area":
+                out[mid] = dip_area
+            elif t == "accel_g_dip":
+                out[mid] = g_dip
+            elif t == "stabilization_point_value":
+                out[mid] = stab_val
+            elif t == "stabilization_point_index":
+                out[mid] = stab_idx
             elif t == "char_accel_ratio":
                 out[mid] = _accel_ratio_2s_0_8s(ax_g, grid, i0)
             elif t == "pos_accel_pct":
@@ -422,7 +520,7 @@ def compute(path, channel_config=None, cdl_path=None, vehicle_cfg=None) -> dict:
         "missing_required": missing,
         "curves": curves,
         "events": events_out[:50],  # cap raw events in payload
-        "catalog_version": 1,
+        "catalog_version": 2,
     }
 
 

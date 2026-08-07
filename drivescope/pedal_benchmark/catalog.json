@@ -80,11 +80,22 @@
     ]
   },
   {
+    "id": "acceleration_response",
+    "name": "Acceleration Response",
+    "metrics": [
+      {"id": "accel_dip_area", "name": "Acceleration Dip Area", "unit": "", "y_label": "Acceleration Dip Area [ ]", "type": "accel_dip_area"},
+      {"id": "accel_g_dip", "name": "Acceleration drop (G dip)", "unit": "g", "y_label": "Acceleration drop (G dip) [ ]", "type": "accel_g_dip"},
+      {"id": "stabilization_point_value", "name": "Stabilization Point Value", "unit": "g", "y_label": "Stabilization Point Value [ ]", "type": "stabilization_point_value"},
+      {"id": "stabilization_point_index", "name": "Stabilization Point Index", "unit": "", "y_label": "Stabilization Point Index [ ]", "type": "stabilization_point_index"}
+    ]
+  },
+  {
     "id": "turbo",
     "name": "Turbocharged Graphs",
     "metrics": [
-      {"id": "na_gradient", "name": "Naturally Aspirated Gradient", "unit": "", "y_label": "Naturally Aspirated Gradient [ ]", "type": "na_gradient"},
-      {"id": "boost_gradient", "name": "Boost Gradient", "unit": "", "y_label": "Boost Gradient [ ]", "type": "boost_gradient"},
+      {"id": "na_gradient", "name": "Naturally Aspirated Gradient", "unit": "g/s", "y_label": "Naturally Aspirated Gradient [ ]", "type": "na_gradient"},
+      {"id": "boost_gradient", "name": "Boost Gradient", "unit": "g/s", "y_label": "Boost Gradient [ ]", "type": "boost_gradient"},
+      {"id": "boost_delay", "name": "Boost Delay", "unit": "s", "y_label": "Boost Delay [s]", "type": "boost_delay"},
       {"id": "turbo_recovery_delay", "name": "Turbo Boost Recovery Time Delay", "unit": "s", "y_label": "Turbo Boost Recovery Time Delay [s]", "type": "turbo_recovery_delay"},
       {"id": "char_accel_ratio", "name": "Characteristic Acceleration Ratio", "unit": "", "y_label": "Characteristic Acceleration Ratio [ ]", "type": "char_accel_ratio"},
       {"id": "pos_accel_pct", "name": "Positive Acceleration Percentage", "unit": "%", "y_label": "Positive Acceleration Percentage [ ]", "type": "pos_accel_pct"},

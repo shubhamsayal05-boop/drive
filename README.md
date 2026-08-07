@@ -112,7 +112,7 @@ and processed in the background).
 After processing, open **Pedal Benchmark Charts** for Cadet-style comparison curves
 (CAN Pedal % vs metric) across all vehicles in the session.
 
-### PedalBenchmark metrics (48 built-in, extensible)
+### PedalBenchmark metrics (53 built-in, extensible)
 
 | Category | Metrics |
 |----------|---------|
@@ -122,7 +122,8 @@ After processing, open **Pedal Benchmark Charts** for Cadet-style comparison cur
 | Feel Metrics | Peak accel, peak RPM, time to 90% peak, initial rate, time to 0.1g, 2.0s/0.8s ratio |
 | Brake / Pedal | Tip-in to 1mph, brake-to-tip-in timing, instantaneous accel at tip-in, … |
 | ESS Metrics | Stumble, peak accel, brake/pedal response times |
-| Turbo | NA gradient, boost gradient, recovery delay, char accel ratio, pos/neg accel % |
+| Acceleration Response | Dip area, G-dip, stabilization point value/index |
+| Turbo | NA gradient (Slope-1), boost gradient (Slope-2), boost delay, recovery delay, pos/neg accel % |
 
 Metric definitions live in `drivescope/pedal_benchmark/catalog.json` — add new
 entries to extend without code changes (compute types in `compute.py`).

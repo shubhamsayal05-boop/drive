@@ -13,6 +13,7 @@ import numpy as np
 
 from ..channel_map import ChannelMap
 from ..loader import Recording
+from ..recording_open import open_recording, close_recording
 
 G = 9.80665
 YARD_M = 0.9144
@@ -448,22 +449,30 @@ def _bin_curve(events_with_metrics, pedal_key="pedal"):
     return curves
 
 
-def compute(path, channel_config=None, cdl_path=None, vehicle_cfg=None) -> dict:
-    """Run full PedalBenchmark analysis on a recording file."""
-    catalog = load_catalog()
+def compute(path=None, recording=None, channel_config=None, cdl_path=None, dt=0.04) -> dict:
+    """Run full PedalBenchmark analysis on a recording file or open Recording."""
     metric_defs = list_metrics()
-
-    if cdl_path:
-        from asammdf import MDF
-        mdf_chans = list(MDF(path, channels=None).channels_db.keys())
-        cmap = ChannelMap.from_cdl(cdl_path, mdf_channels=mdf_chans)
-        cmap.resolve(mdf_chans)
-        rec = Recording(path, cmap, skip_resolve=True)
+    own_rec = False
+    if recording is not None:
+        rec = recording
+        cmap = rec.cmap
+    elif path:
+        rec = open_recording(path, channel_config=channel_config, cdl_path=cdl_path)
+        own_rec = True
+        cmap = rec.cmap
     else:
-        cmap = ChannelMap(channel_config)
-        rec = Recording(path, cmap)
+        raise ValueError("compute() requires path or recording")
 
-    sig = _grid_signals(rec)
+    try:
+        return _compute_on_recording(rec, cmap, metric_defs, dt=dt)
+    finally:
+        if own_rec:
+            close_recording(rec)
+
+
+def _compute_on_recording(rec, cmap, metric_defs, dt=0.04) -> dict:
+    sig = _grid_signals(rec, dt=dt)
+
     missing = [c for c in ("pedal", "ax_filt", "vehicle_speed") if c not in sig]
     tip_ins = _find_tip_ins(sig["pedal"], sig["t"]) if "pedal" in sig else []
 
@@ -512,7 +521,7 @@ def compute(path, channel_config=None, cdl_path=None, vehicle_cfg=None) -> dict:
                     curves[mid]["n"][idx] += 1
 
     return {
-        "file": str(path),
+        "file": str(rec.path),
         "n_tip_ins": len(tip_ins),
         "n_brake_events": len(brake_events),
         "channels_resolved": cmap.resolved,

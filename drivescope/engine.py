@@ -2,6 +2,7 @@
 import numpy as np
 from .channel_map import ChannelMap
 from .loader import Recording
+from .recording_open import open_recording
 from . import events as ev_mod
 from . import metrics as met
 from . import diagnostics as diag
@@ -46,18 +47,18 @@ def summarize(result: dict) -> dict:
     }
 
 
-def analyze(path, channel_config=None, cdl_path=None, max_events=24, vehicle_cfg=None, include_signals=True):
+def analyze(path=None, recording=None, channel_config=None, cdl_path=None,
+            max_events=24, vehicle_cfg=None, include_signals=True):
     from . import vehicle as veh_cfg_mod
     vcfg = vehicle_cfg if vehicle_cfg is not None else veh_cfg_mod.load()
-    if cdl_path:
-        from asammdf import MDF
-        mdf_chans = list(MDF(path, channels=None).channels_db.keys())
-        cmap = ChannelMap.from_cdl(cdl_path, mdf_channels=mdf_chans)
-        cmap.resolve(mdf_chans)
-        rec = Recording(path, cmap, skip_resolve=True)
+    if recording is not None:
+        rec = recording
+        cmap = rec.cmap
+    elif path:
+        rec = open_recording(path, channel_config=channel_config, cdl_path=cdl_path)
+        cmap = rec.cmap
     else:
-        cmap = ChannelMap(channel_config)
-        rec = Recording(path, cmap)
+        raise ValueError("analyze() requires path or recording")
     t0, t1 = rec.duration()
 
     detected = ev_mod.detect(rec, max_events=max_events, cfg=vcfg)
@@ -95,7 +96,7 @@ def analyze(path, channel_config=None, cdl_path=None, max_events=24, vehicle_cfg
     debug = ev_mod.summarize(rec) if not results else None
 
     return {
-        "file": str(path), "duration": [round(t0, 2), round(t1, 2)],
+        "file": str(path or rec.path), "duration": [round(t0, 2), round(t1, 2)],
         "channels_resolved": cmap.resolved, "channels_unresolved": cmap.unresolved,
         "channel_methods": getattr(cmap, "mapping_method", {}),
         "cdl_vehicle": (cmap.cdl_meta or {}).get("vehicle") if cmap.cdl_meta else None,

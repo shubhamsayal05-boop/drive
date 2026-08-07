@@ -14,20 +14,29 @@ Storage: ~/.drivescope/benchmarks/<session_id>/
 from __future__ import annotations
 
 import json
+import os
 import threading
 import traceback
 import uuid
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
 
 from . import vehicles as veh_reg
 from .engine import analyze, summarize
+from .json_util import json_safe
 from .pedal_benchmark import compute as pedal_compute
+from .recording_open import open_recording, close_recording
 from .uploads import CHUNK_SIZE
+
+BENCHMARK_MAX_EVENTS = 8          # fewer events = faster batch processing
+BENCHMARK_PEDAL_DT = 0.05         # coarser grid for pedal metrics in batch
+BENCHMARK_WORKERS = max(1, min(4, int(os.environ.get("BENCHMARK_WORKERS", "2"))))
 
 BENCHMARK_DIR = veh_reg.REGISTRY_DIR.parent / "benchmarks"
 
 _lock = threading.Lock()
+_manifest_lock = threading.Lock()
 _active_jobs: dict[str, threading.Thread] = {}
 
 
@@ -304,61 +313,101 @@ def _resolve_cdl(session_vehicle: dict) -> str | None:
     return None
 
 
-def _process_recording(session_id: str, sv: dict, rec: dict, manifest: dict) -> None:
-    sid_v = sv["id"]
-    rid = rec["id"]
+def _process_recording(session_id: str, session_vehicle_id: str, recording_id: str) -> None:
+    with _manifest_lock:
+        manifest = _load_manifest(session_id)
+        sv = next((v for v in manifest["vehicles"] if v["id"] == session_vehicle_id), None)
+        rec = next((r for r in (sv or {}).get("recordings", []) if r["id"] == recording_id), None)
+        if not sv or not rec:
+            return
+        if rec.get("status") == "completed":
+            return
+        rec_filename = rec.get("filename")
+        vehicle_id = sv.get("vehicle_id")
+        vehicle_name = sv.get("name")
+        cdl = _resolve_cdl(sv)
+        rec["status"] = "processing"
+        manifest["current_file"] = rec_filename
+        _save_manifest(session_id, manifest)
+
+    sid_v = session_vehicle_id
+    rid = recording_id
     vd = _session_dir(session_id) / "vehicles" / sid_v
     rec_files = list((vd / "recordings").glob(f"{rid}*"))
     if not rec_files:
-        rec["status"] = "failed"
-        rec["error"] = "Recording file not found on disk"
+        with _manifest_lock:
+            manifest = _load_manifest(session_id)
+            sv = next(v for v in manifest["vehicles"] if v["id"] == sid_v)
+            rec = next(r for r in sv["recordings"] if r["id"] == rid)
+            rec["status"] = "failed"
+            rec["error"] = "Recording file not found on disk"
+            _save_manifest(session_id, manifest)
         return
     rec_path = rec_files[0]
-    manifest["current_file"] = rec.get("filename")
-    _save_manifest(session_id, manifest)
-
-    rec["status"] = "processing"
-    _save_manifest(session_id, manifest)
 
     try:
-        cdl = _resolve_cdl(sv)
-        vcfg = veh_reg.config_for(sv["vehicle_id"]) if sv.get("vehicle_id") else None
-        result = analyze(str(rec_path), cdl_path=cdl, vehicle_cfg=vcfg, include_signals=False)
-        result["file"] = rec.get("filename")
-        result["benchmark"] = {
-            "session_id": session_id,
-            "session_vehicle_id": sid_v,
-            "recording_id": rid,
-            "vehicle_name": sv.get("name"),
-        }
-        summary = summarize(result)
-        # PedalBenchmark metrics (Cadet-style curves)
+        vcfg = veh_reg.config_for(vehicle_id) if vehicle_id else None
+        recording = open_recording(str(rec_path), cdl_path=cdl)
         try:
-            pedal_result = pedal_compute(str(rec_path), cdl_path=cdl)
+            result = analyze(
+                recording=recording, vehicle_cfg=vcfg,
+                max_events=BENCHMARK_MAX_EVENTS, include_signals=False,
+            )
+            result["file"] = rec_filename
+            result["benchmark"] = {
+                "session_id": session_id,
+                "session_vehicle_id": sid_v,
+                "recording_id": rid,
+                "vehicle_name": vehicle_name,
+            }
+            summary = summarize(result)
+            pedal_result = pedal_compute(recording=recording, dt=BENCHMARK_PEDAL_DT)
             summary["pedal_benchmark"] = {
                 "n_tip_ins": pedal_result.get("n_tip_ins", 0),
                 "n_metrics": len(pedal_result.get("curves") or {}),
             }
-        except Exception as pb_err:
-            traceback.print_exc()
-            pedal_result = {"error": str(pb_err), "curves": {}}
-            summary["pedal_benchmark"] = {"error": str(pb_err)}
+        finally:
+            close_recording(recording)
 
         results_dir = vd / "results"
         results_dir.mkdir(exist_ok=True)
-        (results_dir / f"{rid}.json").write_text(json.dumps(result, separators=(",", ":")), encoding="utf-8")
-        (results_dir / f"{rid}.summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        (results_dir / f"{rid}.json").write_text(
+            json.dumps(json_safe(result), separators=(",", ":")), encoding="utf-8")
+        (results_dir / f"{rid}.summary.json").write_text(
+            json.dumps(json_safe(summary), indent=2), encoding="utf-8")
         (results_dir / f"{rid}.pedal_benchmark.json").write_text(
-            json.dumps(pedal_result, separators=(",", ":")), encoding="utf-8")
-        rec["summary"] = summary
-        rec["pedal_benchmark"] = {"n_tip_ins": pedal_result.get("n_tip_ins", 0), "curves": bool(pedal_result.get("curves"))}
-        rec["status"] = "completed"
-        rec["error"] = None
+            json.dumps(json_safe(pedal_result), separators=(",", ":")), encoding="utf-8")
+
+        with _manifest_lock:
+            manifest = _load_manifest(session_id)
+            sv = next(v for v in manifest["vehicles"] if v["id"] == sid_v)
+            rec = next(r for r in sv["recordings"] if r["id"] == rid)
+            rec["summary"] = summary
+            rec["pedal_benchmark"] = {
+                "n_tip_ins": pedal_result.get("n_tip_ins", 0),
+                "curves": bool(pedal_result.get("curves")),
+            }
+            rec["status"] = "completed"
+            rec["error"] = None
+            processing = [
+                r.get("filename")
+                for v in manifest["vehicles"]
+                for r in v.get("recordings", [])
+                if r.get("status") == "processing"
+            ]
+            manifest["current_file"] = processing[0] if len(processing) == 1 else (
+                f"{len(processing)} files" if processing else None)
+            _save_manifest(session_id, manifest)
     except Exception as e:
         traceback.print_exc()
-        rec["status"] = "failed"
-        rec["error"] = str(e)
-        rec["summary"] = None
+        with _manifest_lock:
+            manifest = _load_manifest(session_id)
+            sv = next(v for v in manifest["vehicles"] if v["id"] == sid_v)
+            rec = next(r for r in sv["recordings"] if r["id"] == rid)
+            rec["status"] = "failed"
+            rec["error"] = str(e)
+            rec["summary"] = None
+            _save_manifest(session_id, manifest)
 
 
 def _run_session(session_id: str) -> None:
@@ -368,14 +417,24 @@ def _run_session(session_id: str) -> None:
         manifest["started_at"] = _now()
         _save_manifest(session_id, manifest)
 
-        for sv in manifest.get("vehicles", []):
-            for rec in sv.get("recordings", []):
-                if rec.get("status") == "completed":
-                    continue
-                _process_recording(session_id, sv, rec, manifest)
-                manifest = _load_manifest(session_id)
-                sv = next(v for v in manifest["vehicles"] if v["id"] == sv["id"])
-                rec = next(r for r in sv["recordings"] if r["id"] == rec["id"])
+        pending = [
+            (sv["id"], rec["id"])
+            for sv in manifest.get("vehicles", [])
+            for rec in sv.get("recordings", [])
+            if rec.get("status") != "completed"
+        ]
+        workers = min(BENCHMARK_WORKERS, max(1, len(pending)))
+        if workers == 1:
+            for sid_v, rid in pending:
+                _process_recording(session_id, sid_v, rid)
+        else:
+            with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="bench") as pool:
+                futures = [
+                    pool.submit(_process_recording, session_id, sid_v, rid)
+                    for sid_v, rid in pending
+                ]
+                for fut in as_completed(futures):
+                    fut.result()
 
         manifest = _load_manifest(session_id)
         manifest["status"] = "completed"

@@ -1,11 +1,12 @@
 """FastAPI server: upload UI, single-file analyze, and multi-vehicle benchmarking."""
+import asyncio
 import os
 import tempfile
 import traceback
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, UploadFile, File, HTTPException, Form
+from fastapi import FastAPI, UploadFile, File, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -15,13 +16,23 @@ from . import vehicles as veh_reg
 from . import benchmark as bench
 from .cdl_parser import parse_cdl, preview_mapping
 from .pedal_benchmark import load_catalog, list_metrics
+from .json_util import json_safe
+from .recording_open import recording_suffix, is_recording_file
 from .uploads import stream_to_disk
 
 FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
-app = FastAPI(title="DriveScope", version="0.3.0")
+app = FastAPI(title="DriveScope", version="0.3.1")
 app.mount("/static", StaticFiles(directory=str(FRONTEND)), name="static")
 
 RECORDING_EXTS = {".dat", ".mf4", ".mdf", ".mf3"}
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception(request: Request, exc: Exception):
+    if isinstance(exc, HTTPException):
+        raise exc
+    traceback.print_exc()
+    return JSONResponse(status_code=500, content={"detail": str(exc)})
 
 
 # ---- legacy global vehicle config (single profile) ----
@@ -266,7 +277,7 @@ async def api_channels_preview(
         result = preview_mapping(cdl_text, mdf_channels, filename=cdl.filename or "upload.cdl")
         result["cdl_file"] = cdl.filename
         result["n_mdf_channels"] = len(mdf_channels)
-        return JSONResponse(result)
+        return JSONResponse(json_safe(result))
     except Exception as e:
         traceback.print_exc()
         raise HTTPException(status_code=422, detail=f"Could not parse CDL: {e}")
@@ -283,30 +294,38 @@ async def api_analyze(
     file: UploadFile = File(...),
     cdl: Optional[UploadFile] = File(None),
 ):
-    suffix = os.path.splitext(file.filename or "")[1] or ".dat"
+    fname = file.filename or ""
+    if not is_recording_file(fname):
+        raise HTTPException(
+            status_code=422,
+            detail="Upload a .dat or .mf4 recording file. "
+                   "CDL files go in the 'Vehicle CDL' slot — not the main upload.",
+        )
+    suffix = recording_suffix(fname)
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=suffix)
     tmp.close()
     tmp_cdl = None
+    cdl_path = None
     try:
         size = await stream_to_disk(file, Path(tmp.name))
-        cdl_path = None
         if cdl and cdl.filename:
-            cdl_suffix = os.path.splitext(cdl.filename)[1] or ".cdl"
-            tmp_cdl = tempfile.NamedTemporaryFile(delete=False, suffix=cdl_suffix)
+            tmp_cdl = tempfile.NamedTemporaryFile(delete=False, suffix=".cdl")
             tmp_cdl.close()
             await stream_to_disk(cdl, Path(tmp_cdl.name))
             cdl_path = tmp_cdl.name
-        result = analyze(tmp.name, cdl_path=cdl_path)
-        result["file"] = file.filename or result["file"]
+        result = await asyncio.to_thread(analyze, path=tmp.name, cdl_path=cdl_path)
+        result["file"] = fname or result["file"]
         result["size_bytes"] = size
         if cdl and cdl.filename:
             result["cdl_file"] = cdl.filename
-        return JSONResponse(result)
+        return JSONResponse(json_safe(result))
+    except HTTPException:
+        raise
     except Exception as e:
         traceback.print_exc()
         raise HTTPException(status_code=422, detail=f"Could not analyze file: {e}")
     finally:
-        for p in (tmp.name, tmp_cdl if tmp_cdl else None):
+        for p in (tmp.name, cdl_path):
             if p:
                 try:
                     os.unlink(p)

@@ -25,9 +25,14 @@ const DriveScopeBench = (() => {
   async function api(url, opts = {}) {
     const r = await fetch(url, opts);
     if (!r.ok) {
-      let msg = "HTTP " + r.status;
-      try { msg = (await r.json()).detail || msg; } catch (_) {}
-      throw new Error(msg);
+      const text = await r.text();
+      try {
+        const j = JSON.parse(text);
+        throw new Error(j.detail || j.message || text);
+      } catch (e) {
+        if (e instanceof Error && e.message !== text) throw e;
+        throw new Error(text.slice(0, 300) || ("HTTP " + r.status));
+      }
     }
     return r.json();
   }
@@ -57,7 +62,7 @@ const DriveScopeBench = (() => {
       <div class="bench-wrap">
         <div class="bench-head">
           <div class="up-logo">Drive<span>Scope</span> <span class="bench-tag">Benchmark</span></div>
-          <p class="bench-sub">Compare multiple vehicles across many recordings. Large .dat / .mf4 files (200 MB+) are streamed to disk and processed in the background.</p>
+          <p class="bench-sub">Compare multiple vehicles across many recordings. Large .dat / .mf4 files (200 MB+) are streamed to disk and processed in the background (2 files at a time).</p>
         </div>
         <div id="benchSetup" class="bench-setup">
           <div class="bench-row">
@@ -253,6 +258,8 @@ const DriveScopeBench = (() => {
         session = await refreshSession();
         if (session.status === "running") {
           renderSetup(root);
+          const p = session.progress || {};
+          setMsg(root, `Processing ${p.current || "…"} — ${p.done}/${p.total} complete`, "");
         } else {
           stopPoll();
           renderResults(root);
